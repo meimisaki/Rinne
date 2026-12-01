@@ -160,14 +160,18 @@ instance {-# OVERLAPPABLE #-} Normed a => MetricSpace a where
   {-# INLINE distance #-}
   distance a b = magnitude (a - b)
 
+{-# INLINE cosine #-}
 cosine :: (InnerProduct a, Normed a) => a -> a -> Scalar a
 cosine a b = dot a b / (magnitude a * magnitude b)
 
+{-# INLINE angle #-}
 angle :: (Floating (Scalar a), InnerProduct a, Normed a) => a -> a -> Scalar a
 angle a b = acos (cosine a b)
 
+{-# INLINE mix #-}
 mix :: Module a => a -> a -> Scalar a -> a
 mix x y a = x *. (one - a) + y *. a
 
+{-# INLINE clamp #-}
 clamp :: Ord a => a -> a -> a -> a
-clamp a b x = max a (min b x)
+clamp a b = max a . min b
