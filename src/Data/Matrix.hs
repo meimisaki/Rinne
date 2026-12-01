@@ -1,18 +1,10 @@
 {-# LANGUAGE NoImplicitPrelude #-}
-{-# LANGUAGE DeriveTraversable #-}
-{-# LANGUAGE GeneralizedNewtypeDeriving #-}
-{-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE TypeFamilies #-}
-{-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE ViewPatterns #-}
-{-# LANGUAGE RebindableSyntax #-}
 
 module Data.Matrix
 ( Matrix (..)
-, MatrixF
-, pattern Matrix
 , diagonal
 , transpose
 , adjugate
@@ -25,21 +17,17 @@ import Data.Vector3
 import Data.Vector4
 import Data.Quaternion
 
-newtype Matrix a = MkMatrix { getMatrix :: Vector4 (Vector4 a) }
-  deriving (Show, Eq, Ord, Functor, Foldable, Traversable)
+data Matrix = Matrix !Vector4 !Vector4 !Vector4 !Vector4
+  deriving (Show, Eq, Ord)
 
-type MatrixF = Matrix Float
-
-pattern Matrix v1 v2 v3 v4 = MkMatrix (Vector4 v1 v2 v3 v4)
-
-diagonal :: Matrix a -> Vector4 a
+diagonal :: Matrix -> Vector4
 diagonal (Matrix v1 v2 v3 v4) = Vector4 m11 m22 m33 m44
   where Vector4 m11 _ _ _ = v1
         Vector4 _ m22 _ _ = v2
         Vector4 _ _ m33 _ = v3
         Vector4 _ _ _ m44 = v4
 
-transpose :: Matrix a -> Matrix a
+transpose :: Matrix -> Matrix
 transpose (Matrix v1 v2 v3 v4) = Matrix u1 u2 u3 u4
   where Vector4 m11 m12 m13 m14 = v1
         Vector4 m21 m22 m23 m24 = v2
@@ -51,7 +39,7 @@ transpose (Matrix v1 v2 v3 v4) = Matrix u1 u2 u3 u4
         u4 = Vector4 m14 m24 m34 m44
 
 -- return transpose of the cofactor matrix and determinant
-adjugate :: Ring a => Matrix a -> (Matrix a, a)
+adjugate :: Matrix -> (Matrix, Float)
 adjugate (Matrix v1 v2 v3 v4) = (Matrix u1 u2 u3 u4, det)
   where Vector4 m11 m12 m13 m14 = v1
         Vector4 m21 m22 m23 m24 = v2
@@ -91,40 +79,46 @@ adjugate (Matrix v1 v2 v3 v4) = (Matrix u1 u2 u3 u4, det)
         u3 = Vector4 r31 r32 r33 r34
         u4 = Vector4 r41 r42 r43 r44
 
-determinant :: Ring a => Matrix a -> a
+determinant :: Matrix -> Float
 determinant = snd . adjugate
 
-instance Applicative Matrix where
-  pure = MkMatrix . pure . pure
-  MkMatrix f <*> MkMatrix x = MkMatrix (liftA2 (<*>) f x)
+instance {-# OVERLAPPING #-} Semigroup (Sum Matrix) where
+  Sum a <> Sum b = Sum (Matrix (v1 + u1) (v2 + u2) (v3 + u3) (v4 + u4))
+    where Matrix v1 v2 v3 v4 = a
+          Matrix u1 u2 u3 u4 = b
 
-instance {-# OVERLAPPING #-} Semigroup (Sum a) => Semigroup (Sum (Matrix a)) where
-  (<>) = (+) `on` getMatrix . getSum
+instance {-# OVERLAPPING #-} Monoid (Sum Matrix) where
+  mempty = Sum (Matrix zero zero zero zero)
 
-instance {-# OVERLAPPING #-} Monoid (Sum a) => Monoid (Sum (Matrix a)) where
-  mempty = Sum (MkMatrix zero)
+instance Group (Sum Matrix) where
+  inverse (Sum (Matrix v1 v2 v3 v4)) = Sum (Matrix u1 u2 u3 u4)
+    where u1 = negate v1
+          u2 = negate v2
+          u3 = negate v3
+          u4 = negate v4
 
-instance Group (Sum a) => Group (Sum (Matrix a)) where
-  inverse = negate `over` getMatrix . getSum
+instance Abelian (Sum Matrix) where
 
-instance Abelian (Sum a) => Abelian (Sum (Matrix a)) where
+instance {-# OVERLAPPING #-} Semigroup (Product Matrix) where
+  Product a <> Product (transpose -> b) = Product (Matrix r1 r2 r3 r4)
+    where Matrix v1 v2 v3 v4 = a
+          Matrix u1 u2 u3 u4 = b
+          r1 = Vector4 (v1 `dot` u1) (v1 `dot` u2) (v1 `dot` u3) (v1 `dot` u4)
+          r2 = Vector4 (v2 `dot` u1) (v2 `dot` u2) (v2 `dot` u3) (v2 `dot` u4)
+          r3 = Vector4 (v3 `dot` u1) (v3 `dot` u2) (v3 `dot` u3) (v3 `dot` u4)
+          r4 = Vector4 (v4 `dot` u1) (v4 `dot` u2) (v4 `dot` u3) (v4 `dot` u4)
 
-instance {-# OVERLAPPING #-} Field a => Semigroup (Product (Matrix a)) where
-  x <> y = Product $ MkMatrix $ (<$> b) <$> (dot <$> a)
-    where Product (MkMatrix a) = x
-          Product (transpose -> MkMatrix b) = y
-
-instance {-# OVERLAPPING #-} Field a => Monoid (Product (Matrix a)) where
+instance {-# OVERLAPPING #-} Monoid (Product Matrix) where
   mempty = Product (Matrix v1 v2 v3 v4)
-    where v1 = Vector4 one zero zero zero
-          v2 = Vector4 zero one zero zero
-          v3 = Vector4 zero zero one zero
-          v4 = Vector4 zero zero zero one
+    where v1 = Vector4 1 0 0 0
+          v2 = Vector4 0 1 0 0
+          v3 = Vector4 0 0 1 0
+          v4 = Vector4 0 0 0 1
 
-instance Field a => Group (Product (Matrix a)) where
+instance Group (Product Matrix) where
   inverse = uncurry (/.) . adjugate `over` getProduct
 
-type instance Scalar (Matrix a) = a
+type instance Scalar Matrix = Float
 
-instance Field a => Module (Matrix a) where
-  s .* m = (s *) <$> m
+instance Module Matrix where
+  s .* Matrix v1 v2 v3 v4 = Matrix (s .* v1) (s .* v2) (s .* v3) (s .* v4)

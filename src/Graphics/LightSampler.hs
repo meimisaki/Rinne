@@ -22,7 +22,7 @@ mkPointSampler (Light {..}) position = do
       sample = LightSample (Ray source dir) (irradiance /. decay)
   return sample
 
-mkAreaSampler :: Vector3F -> Vector3F -> LightSampler
+mkAreaSampler :: Vector3 -> Vector3 -> LightSampler
 mkAreaSampler xaxis yaxis (Light {..}) position = do
   x <- getRandom
   y <- getRandom

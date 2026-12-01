@@ -1,13 +1,11 @@
 {-# LANGUAGE NoImplicitPrelude #-}
-{-# LANGUAGE GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE TypeFamilies #-}
-{-# LANGUAGE PatternSynonyms #-}
 {-# LANGUAGE ViewPatterns #-}
 
 module Graphics.Color
 ( Color (..)
-, pattern Color
 , fromRGB, toRGB
 , saturate
 , black, white
@@ -17,21 +15,19 @@ module Graphics.Color
 
 import Rinne.Prelude
 
-import Data.Vector3
-
-newtype Color = MkColor { getColor :: Vector3F }
-  deriving (Show, Eq, Ord, Module)
-
-pattern Color r g b = MkColor (Vector3 r g b)
+data Color = Color !Float !Float !Float
+  deriving (Show, Eq, Ord)
 
 instance {-# OVERLAPPING #-} Semigroup (Sum Color) where
-  (<>) = (+) `on` getColor . getSum
+  Sum x <> Sum y = Sum (Color (r1 + r2) (g1 + g2) (b1 + b2))
+    where Color r1 g1 b1 = x
+          Color r2 g2 b2 = y
 
 instance {-# OVERLAPPING #-} Monoid (Sum Color) where
-  mempty = Sum (MkColor zero)
+  mempty = Sum (Color 0 0 0)
 
 instance Group (Sum Color) where
-  inverse = negate `over` getColor . getSum
+  inverse (Sum (Color r g b)) = Sum (Color (-r) (-g) (-b))
 
 instance Abelian (Sum Color) where
 
@@ -42,25 +38,30 @@ instance {-# OVERLAPPING #-} Semigroup (Product Color) where
           Color r2 g2 b2 = y
 
 instance {-# OVERLAPPING #-} Monoid (Product Color) where
-  mempty = Product (Color one one one)
+  mempty = Product (Color 1 1 1)
 
 instance Group (Product Color) where
-  inverse = fmap recip `over` getColor . getProduct
+  inverse (Product (Color r g b)) = Product (Color (recip r) (recip g) (recip b))
 
 instance Abelian (Product Color) where
 
 type instance Scalar Color = Float
 
+instance Module Color where
+  {-# INLINE (.*) #-}
+  s .* Color r g b = Color (s * r) (s * g) (s * b)
+
 fromRGB :: Int -> Int -> Int -> Color
-fromRGB r g b = MkColor color
-  where color = (/ 255) . fromIntegral <$> Vector3 r g b
+fromRGB r g b = Color (convert r) (convert g) (convert b)
+  where convert = (/ 255) . fromIntegral
 
 toRGB :: Color -> (Int, Int, Int)
-toRGB (saturate -> MkColor color) = (r, g, b)
-  where Vector3 r g b = floor . (* 255) <$> color
+toRGB (saturate -> Color r g b) = (quantize r, quantize g, quantize b)
+  where quantize = floor . (* 255)
 
 saturate :: Color -> Color
-saturate = fmap (clamp zero one) `over` getColor
+saturate (Color r g b) = Color (aux r) (aux g) (aux b)
+  where aux = clamp 0 1
 
 black :: Color
 black = Color zero zero zero

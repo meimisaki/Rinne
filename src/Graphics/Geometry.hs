@@ -15,7 +15,7 @@ import Graphics.Internal
 import Graphics.Ray
 import Graphics.Transform
 
-mkSphere :: Vector3F -> Float -> Geometry
+mkSphere :: Vector3 -> Float -> Geometry
 mkSphere !center !radius (Ray origin dir) = if delta > 0 && len > 0
   then return (Just (RaycastHit position normal))
   else return Nothing
@@ -27,7 +27,7 @@ mkSphere !center !radius (Ray origin dir) = if delta > 0 && len > 0
         position = origin + dir *. len
         normal = normalize (position - center)
 
-mkTriangle :: Vector3F -> Vector3F -> Vector3F -> Geometry
+mkTriangle :: Vector3 -> Vector3 -> Vector3 -> Geometry
 mkTriangle !p0 !p1 !p2 = \(Ray origin dir) -> do
   eps <- asks epsilon
   let denom = dot dir normal
@@ -44,7 +44,7 @@ mkTriangle !p0 !p1 !p2 = \(Ray origin dir) -> do
         normal = normalize (xaxis `cross` yaxis)
         coord = recip (mkCoordSystem xaxis yaxis normal)
 
-mkPlane :: Vector3F -> Vector3F -> Vector3F -> Geometry
+mkPlane :: Vector3 -> Vector3 -> Vector3 -> Geometry
 mkPlane !origin !xaxis !yaxis = \ray -> lower ray >>= maybe (upper ray) (return . Just)
   where lower = mkTriangle origin (origin + xaxis) (origin + yaxis)
         upper = mkTriangle (origin + yaxis) (origin + xaxis) (origin + xaxis + yaxis)

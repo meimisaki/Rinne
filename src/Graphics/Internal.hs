@@ -42,8 +42,8 @@ runTrace :: Trace a -> Scene -> StdGen -> a
 runTrace trace scene gen = runIdentity (runTraceT trace scene gen)
 
 data RaycastHit = RaycastHit
-  { position :: !Vector3F
-  , normal :: !Vector3F }
+  { position :: !Vector3
+  , normal :: !Vector3 }
   deriving (Show)
 
 data LightSample = LightSample
@@ -64,7 +64,7 @@ data Object = Object
   , material :: Material }
 
 data Light = Light
-  { source :: !Vector3F
+  { source :: !Vector3
   , irradiance :: !Color
   , sampler :: LightSampler }
 
@@ -72,4 +72,4 @@ type Geometry = Ray -> Trace (Maybe RaycastHit)
 
 type Material = Ray -> RaycastHit -> Maybe LightSample -> Trace Color
 
-type LightSampler = Light -> Vector3F -> Trace LightSample
+type LightSampler = Light -> Vector3 -> Trace LightSample

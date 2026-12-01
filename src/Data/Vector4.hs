@@ -1,16 +1,10 @@
 {-# LANGUAGE NoImplicitPrelude #-}
 {-# LANGUAGE BangPatterns #-}
-{-# LANGUAGE DeriveFunctor #-}
-{-# LANGUAGE DeriveFoldable #-}
-{-# LANGUAGE DeriveTraversable #-}
-{-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE TypeFamilies #-}
 
 module Data.Vector4
 ( Vector4 (..)
-, Vector4F
 , snoc
 , mkVector
 , mkPoint
@@ -21,50 +15,48 @@ import Rinne.Prelude
 
 import Data.Vector3
 
-data Vector4 a = Vector4 !a !a !a !a
-  deriving (Show, Eq, Ord, Functor, Foldable, Traversable)
-
-type Vector4F = Vector4 Float
+data Vector4 = Vector4 !Float !Float !Float !Float
+  deriving (Show, Eq, Ord)
 
 {-# INLINE snoc #-}
-snoc :: Vector3 a -> a -> Vector4 a
+snoc :: Vector3 -> Float -> Vector4
 snoc (Vector3 x y z) w = Vector4 x y z w
 
 {-# INLINE mkVector #-}
-mkVector :: Field a => Vector3 a -> Vector4 a
-mkVector (Vector3 x y z) = Vector4 x y z zero
+mkVector :: Vector3 -> Vector4
+mkVector (Vector3 x y z) = Vector4 x y z 0
 
 {-# INLINE mkPoint #-}
-mkPoint :: Field a => Vector3 a -> Vector4 a
-mkPoint (Vector3 x y z) = Vector4 x y z one
+mkPoint :: Vector3 -> Vector4
+mkPoint (Vector3 x y z) = Vector4 x y z 1
 
 {-# INLINE homoDiv #-}
-homoDiv :: (VectorSpace (Vector3 a), Eq a) => Vector4 a -> Vector3 a
+homoDiv :: Vector4 -> Vector3
 homoDiv (Vector4 x y z w)
-  | w == zero = Vector3 x y z
+  | w == 0 = Vector3 x y z
   | otherwise = Vector3 x y z /. w
 
-instance Applicative Vector4 where
-  pure x = Vector4 x x x x
-  Vector4 f g h k <*> Vector4 x y z w = Vector4 (f x) (g y) (h z) (k w)
+instance {-# OVERLAPPING #-} Semigroup (Sum Vector4) where
+  Sum a <> Sum b = Sum (Vector4 (x1 + x2) (y1 + y2) (z1 + z2) (w1 + w2))
+    where Vector4 x1 y1 z1 w1 = a
+          Vector4 x2 y2 z2 w2 = b
 
-instance {-# OVERLAPPING #-} Semigroup (Sum a) => Semigroup (Sum (Vector4 a)) where
-  (<>) = liftA2 (+) `on` getSum
+instance {-# OVERLAPPING #-} Monoid (Sum Vector4) where
+  mempty = Sum (Vector4 0 0 0 0)
 
-instance {-# OVERLAPPING #-} Monoid (Sum a) => Monoid (Sum (Vector4 a)) where
-  mempty = Sum (pure zero)
+instance Group (Sum Vector4) where
+  inverse (Sum (Vector4 x y z w)) = Sum (Vector4 (-x) (-y) (-z) (-w))
 
-instance Group (Sum a) => Group (Sum (Vector4 a)) where
-  inverse = liftA negate `over` getSum
+instance Abelian (Sum Vector4) where
 
-instance Abelian (Sum a) => Abelian (Sum (Vector4 a)) where
+type instance Scalar Vector4 = Float
 
-type instance Scalar (Vector4 a) = a
-
-instance Ring a => Module (Vector4 a) where
+instance Module Vector4 where
   {-# INLINE (.*) #-}
-  s .* v = (s *) <$> v
+  s .* Vector4 x y z w = Vector4 (s * x) (s * y) (s * z) (s * w)
 
-instance Field a => InnerProduct (Vector4 a) where
+instance InnerProduct Vector4 where
   {-# INLINE dot #-}
-  a `dot` b = sum (liftA2 (*) a b)
+  a `dot` b = x1 * x2 + y1 * y2 + z1 * z2 + w1 * w2
+    where Vector4 x1 y1 z1 w1 = a
+          Vector4 x2 y2 z2 w2 = b

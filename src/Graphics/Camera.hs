@@ -14,13 +14,13 @@ import Data.Vector4
 import Data.Matrix
 
 data Camera = Camera
-  { eye :: Vector3F
-  , target :: Vector3F
-  , up :: Vector3F
+  { eye :: Vector3
+  , target :: Vector3
+  , up :: Vector3
   , field :: Float }
   deriving (Show)
 
-mkLookAt :: Vector3F -> Vector3F -> Vector3F -> MatrixF
+mkLookAt :: Vector3 -> Vector3 -> Vector3 -> Matrix
 mkLookAt eye target up = Matrix v1 v2 v3 v4
   where xaxis = normalize up `cross` zaxis
         yaxis = zaxis `cross` xaxis
@@ -33,7 +33,7 @@ mkLookAt eye target up = Matrix v1 v2 v3 v4
         v3 = snoc zaxis tz
         v4 = Vector4 zero zero zero one
 
-mkOrthographic :: Float -> Float -> Float -> Float -> MatrixF
+mkOrthographic :: Float -> Float -> Float -> Float -> Matrix
 mkOrthographic width height near far = Matrix v1 v2 v3 v4
   where sx = 2 / width
         sy = 2 / height
@@ -44,7 +44,7 @@ mkOrthographic width height near far = Matrix v1 v2 v3 v4
         v3 = Vector4 zero zero sz tz
         v4 = Vector4 zero zero zero one
 
-mkPerspective :: Float -> Float -> Float -> Float -> MatrixF
+mkPerspective :: Float -> Float -> Float -> Float -> Matrix
 mkPerspective fov aspect near far = Matrix v1 v2 v3 v4
   where factor = recip (tan (fov / 2))
         sx = factor / aspect

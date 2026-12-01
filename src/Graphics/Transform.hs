@@ -21,12 +21,12 @@ import Data.Vector3
 import Data.Vector4
 
 data Transform = Transform
-  { rotation :: QuaternionF
-  , scaling :: Vector3F
-  , translation :: Vector3F }
+  { rotation :: Quaternion
+  , scaling :: Vector3
+  , translation :: Vector3 }
   deriving (Show)
 
-mkCoordSystem :: Vector3F -> Vector3F -> Vector3F -> MatrixF
+mkCoordSystem :: Vector3 -> Vector3 -> Vector3 -> Matrix
 mkCoordSystem x y z = Matrix
   (Vector4 m11 m12 m13 zero)
   (Vector4 m21 m22 m23 zero)
@@ -36,7 +36,7 @@ mkCoordSystem x y z = Matrix
         Vector3 m12 m22 m32 = y
         Vector3 m13 m23 m33 = z
 
-mkRotation :: QuaternionF -> MatrixF
+mkRotation :: Quaternion -> Matrix
 mkRotation (Quaternion x y z w) = Matrix v1 v2 v3 v4
   where x2 = x + x
         y2 = y + y
@@ -64,21 +64,21 @@ mkRotation (Quaternion x y z w) = Matrix v1 v2 v3 v4
         v3 = Vector4 m31 m32 m33 zero
         v4 = Vector4 zero zero zero one
 
-mkScaling :: Vector3F -> MatrixF
+mkScaling :: Vector3 -> Matrix
 mkScaling (Vector3 sx sy sz) = Matrix
   (Vector4 sx zero zero zero)
   (Vector4 zero sy zero zero)
   (Vector4 zero zero sz zero)
   (Vector4 zero zero zero one)
 
-mkTranslation :: Vector3F -> MatrixF
+mkTranslation :: Vector3 -> Matrix
 mkTranslation (Vector3 tx ty tz) = Matrix
   (Vector4 one zero zero tx)
   (Vector4 zero one zero ty)
   (Vector4 zero zero one tz)
   (Vector4 zero zero zero one)
 
-decompose :: MatrixF -> Transform
+decompose :: Matrix -> Transform
 decompose m@(Matrix v1 v2 v3 _) = Transform rotation scaling translation
   where Vector4 m11 m12 m13 tx = v1
         Vector4 m21 m22 m23 ty = v2
@@ -99,13 +99,17 @@ decompose m@(Matrix v1 v2 v3 _) = Transform rotation scaling translation
         translation = Vector3 tx ty tz
 
 {-# INLINE transform #-}
-transform :: MatrixF -> Vector4F -> Vector4F
-transform (MkMatrix m) v = dot v <$> m
+transform :: Matrix -> Vector4 -> Vector4
+transform (Matrix v1 v2 v3 v4) u = Vector4 x y z w
+  where x = v1 `dot` u
+        y = v2 `dot` u
+        z = v3 `dot` u
+        w = v4 `dot` u
 
 {-# INLINE transformPoint #-}
-transformPoint :: MatrixF -> Vector3F -> Vector3F
+transformPoint :: Matrix -> Vector3 -> Vector3
 transformPoint m = homoDiv . transform m . mkPoint
 
 {-# INLINE transformVector #-}
-transformVector :: MatrixF -> Vector3F -> Vector3F
+transformVector :: Matrix -> Vector3 -> Vector3
 transformVector m = homoDiv . transform m . mkVector

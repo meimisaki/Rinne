@@ -1,55 +1,47 @@
 {-# LANGUAGE NoImplicitPrelude #-}
 {-# LANGUAGE BangPatterns #-}
-{-# LANGUAGE DeriveFunctor #-}
-{-# LANGUAGE DeriveFoldable #-}
-{-# LANGUAGE DeriveTraversable #-}
-{-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE TypeFamilies #-}
 
 module Data.Vector3
 ( Vector3 (..)
-, Vector3F
 , cross
 ) where
 
 import Rinne.Prelude
 
-data Vector3 a = Vector3 !a !a !a
-  deriving (Show, Eq, Ord, Functor, Foldable, Traversable)
-
-type Vector3F = Vector3 Float
+data Vector3 = Vector3 !Float !Float !Float
+  deriving (Show, Eq, Ord)
 
 {-# INLINE cross #-}
 infix 8 `cross`
-cross :: Field a => Vector3 a -> Vector3 a -> Vector3 a
+cross :: Vector3 -> Vector3 -> Vector3
 Vector3 x1 y1 z1 `cross` Vector3 x2 y2 z2 = Vector3 x y z
   where x = y1 * z2 - y2 * z1
         y = z1 * x2 - z2 * x1
         z = x1 * y2 - x2 * y1
 
-instance Applicative Vector3 where
-  pure x = Vector3 x x x
-  Vector3 f g h <*> Vector3 x y z = Vector3 (f x) (g y) (h z)
+instance {-# OVERLAPPING #-} Semigroup (Sum Vector3) where
+  Sum a <> Sum b = Sum (Vector3 (x1 + x2) (y1 + y2) (z1 + z2))
+    where Vector3 x1 y1 z1 = a
+          Vector3 x2 y2 z2 = b
 
-instance {-# OVERLAPPING #-} Semigroup (Sum a) => Semigroup (Sum (Vector3 a)) where
-  (<>) = liftA2 (+) `on` getSum
+instance {-# OVERLAPPING #-} Monoid (Sum Vector3) where
+  mempty = Sum (Vector3 0 0 0)
 
-instance {-# OVERLAPPING #-} Monoid (Sum a) => Monoid (Sum (Vector3 a)) where
-  mempty = Sum (pure zero)
+instance Group (Sum Vector3) where
+  inverse (Sum (Vector3 x y z)) = Sum (Vector3 (-x) (-y) (-z))
 
-instance Group (Sum a) => Group (Sum (Vector3 a)) where
-  inverse = liftA negate `over` getSum
+instance Abelian (Sum Vector3) where
 
-instance Abelian (Sum a) => Abelian (Sum (Vector3 a)) where
+type instance Scalar Vector3 = Float
 
-type instance Scalar (Vector3 a) = a
-
-instance Ring a => Module (Vector3 a) where
+instance Module Vector3 where
   {-# INLINE (.*) #-}
-  s .* v = (s *) <$> v
+  s .* Vector3 x y z = Vector3 (s * x) (s * y) (s * z)
 
-instance Field a => InnerProduct (Vector3 a) where
+instance InnerProduct Vector3 where
   {-# INLINE dot #-}
-  a `dot` b = sum (liftA2 (*) a b)
+  a `dot` b = x1 * x2 + y1 * y2 + z1 * z2
+    where Vector3 x1 y1 z1 = a
+          Vector3 x2 y2 z2 = b
