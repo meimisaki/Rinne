@@ -1,0 +1,1 @@
+cabal build && cd ./dist/build/Rinne/ && time ./Rinne +RTS -N4 && open render.bmp
